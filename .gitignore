@@ -6,3 +6,9 @@ __pycache__/
 dist/
 .pytest_cache/
 .ruff_cache/
+
+/work/*
+!/work/edge_dex_browser.js
+!/work/test_edge_driver.js
+!/work/test_edge_harness.py
+!/work/verify_player_report.py

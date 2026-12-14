@@ -1,3 +1,29 @@
+# Dexter for Windows · Background Edge automation
+
+**Let Dexter click in a minimized Microsoft Edge window while you keep using your mouse and keyboard.** This unofficial Windows fork adds a local MCP server for Codex, an Edge driver and a Windows Task Scheduler example to [Steelman Labs’ Dexter-1](https://github.com/Steelman-Labs/dexter).
+
+[Windows setup and tests](outputs/dexter-windows/README.md) · [По-русски](README.ru.md) · [Original Dexter documentation](#dexter-1)
+
+### What happens when you ask it to click Send?
+
+1. The driver checks the tab, the draft and the target button. It captures a small crop around the button.
+2. Dexter runs locally and predicts the click coordinates. The driver checks that the point still hits the intended button before sending input to that tab.
+3. The driver checks the conversation for delivery. If the result is uncertain, it checks history before allowing another attempt.
+
+The included **local demo** opens its own Edge profile on a separate Windows desktop. It sends one message to a local test page, reloads it and verifies a single copy. You can try it without a chat account or Codex. The GigaChat example adds two contextual follow-ups using Codex and archives the completed Codex thread.
+
+| Capability | Scope |
+| --- | --- |
+| Background browser input | Minimized Edge on a separate desktop. A failed capture can briefly restore the isolated window. |
+| Desktop clicks and action batches | Foreground Windows apps. These tools use real system input. |
+| Scroll until text appears | Windows OCR checks the requested text. Background scrolling requires a compatible native scrollbar. |
+
+**Why move the browser loop out of Codex?** In one three-message replay, Codex calls fell from 15 to 2. At the same reference rates, estimated credit usage fell by 89%. [Test conditions and limitations](outputs/dexter-windows/README.md#measurements) include cache effects and startup time. The replay used scripted replies and does not predict savings for every task.
+
+The original instructions below describe the upstream project. For Windows, start with the [fork guide](outputs/dexter-windows/README.md).
+
+---
+
 # Dexter-1
 
 Dexter-1 is a 0.8B vision-language-action model for computer use.
