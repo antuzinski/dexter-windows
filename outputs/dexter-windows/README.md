@@ -76,7 +76,13 @@ Start a new Codex session after registration. Try asking Codex to scroll a visib
 
 MCP registration alone does not attach a browser. [The driver](../../work/edge_dex_browser.js) consumes the queue. [The example](schedule/smoke.py) runs it through a local relay. A committed click is never replayed just because a response was lost.
 
+## Official SDK compatibility
+
+With our virtual tab adapter, [Dexter 0.1.2](https://github.com/Steelman-Labs/dexter/releases/tag/v0.1.2) completed three clicks in minimized Edge in 14.25 seconds. The existing client took 15.28 seconds. Both runs included scripted waits, excluded Fast and produced no duplicates. One run each cannot establish a speed advantage. Our legacy server rejected the Windows platform identifier, so both clients used the Linux protocol setting for the virtual screen. The stock Windows adapter uses desktop input. Keep the tab driver for background operation.
+
 ## Optional conversation runner
+
+New jobs stay in one tab while the conversation URL settles. Only interrupted jobs need history recovery. Attempt records live in `work/schedule-state/attempts`. Edge is the default. For Chrome, set `$env:DEXTER_CHAT_BROWSER="chrome"` in the runner environment and sign in separately with Chrome using `work/dexter-chrome-chat-profile` as its user data directory.
 
 Run `& $client outputs/dexter-windows/schedule/job.py benchmark` with the server running and a signed-in Codex CLI supporting GPT-6.3 Astra. This uses a local page, three scripted replies and two **billable Codex turns**. The first prompt and excerpts of replies go to Codex for follow-ups. A successful run archives the Codex thread. A failed run leaves it available for inspection.
 
@@ -86,7 +92,7 @@ Live mode is opt-in. The following files belong on your machine only. Use a sepa
 & "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe" "--user-data-dir=$PWD\work\dexter-edge-chat-profile" https://giga.chat/
 ```
 
-1. Create work/account-proof.json with the URL and all user questions from an existing, completed conversation in that profile. For a one-question conversation use `{"url":"https://giga.chat/sessions/REPLACE-WITH-ID","messages":[{"text":"REPLACE-WITH-QUESTION"}]}`. The runner verifies the account against this history. It stops if sign-in is required.
+1. Set `work/account-proof.json` to `{"profile":"YOUR DISPLAY NAME Профиль"}` using the exact accessible name of the profile link in the Russian menu. Replace older URL-based proof files. Display names can coincide, so dedicate the profile to one account. Missing proof or a sign-in prompt stops the public runner.
 2. Run `& $client outputs/dexter-windows/schedule/job.py probe` to check history and locate Send without clicking it. The probe types and clears a temporary draft. Use a server launched from this checkout for live modes. Automatic server startup uses the Intel XPU layout above.
 3. Create work/schedule-plan.json with your own dates and prompts, for example `{"2030-01-15":{"at":"12:30","text":"как вырастить базилик дома?"}}`. Times are Moscow time. Use an account you control and check service terms before enabling unattended messages.
 4. Run `./outputs/dexter-windows/schedule/install.ps1` to register Dexter-GigaChat in Windows Task Scheduler. Review the triggers before enabling. **Creating work/schedule-state/enabled authorizes actual sends** for due entries. Create its parent directory first. Remove the flag to prevent future runs and disable the task to pause it. Removing the flag does not cancel an in-progress action.

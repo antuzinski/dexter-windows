@@ -8,14 +8,23 @@ let context,page,cdp,win,url;
 const home='https://giga.chat/';
 const validThread=s=>/^https:\/\/giga\.chat\/sessions\/[\da-f-]+$/i.test(s);
 const loop=s=>/^http:\/\/127\.0\.0\.1:\d+\/fixture$/.test(s);
+// Preserve the origin and conversation ID. Ignore only UI fragments and query strings.
+function currentUrl(){
+    const raw=page.url();
+    if(test)return raw;
+    const bare=raw.split(/[?#]/)[0].replace(/^(https:\/\/giga\.chat\/sessions\/[\da-f-]+)\/$/i,'$1');
+    return validThread(bare)?bare:raw
+}
 const role=(type,name)=>page.getByRole(type,{name,exact:true}).filter({visible:true});
 const button=name=>role('button',name);
 const editor=()=>role('textbox','Сообщение');
 const login=()=>page.getByRole('button',{name:/^Войти( и попробовать)?$/}).filter({visible:true});
 const sleep=n=>new Promise(r=>setTimeout(r,n));
 async function start(){
-    context=await chromium.launchPersistentContext(path.join(work,test?'dexter-edge-local-test':'dexter-edge-chat-profile'),{
-        channel:'msedge',headless:false,chromiumSandbox:true,locale:'ru-RU',viewport:{width:1180,height:820},
+    const chrome=process.env.DEXTER_CHAT_BROWSER==='chrome';
+    const profile='dexter-'+(chrome?'chrome':'edge')+(test?'-local-test':'-chat-profile');
+    context=await chromium.launchPersistentContext(path.join(work,profile),{
+        channel:chrome?'chrome':'msedge',headless:false,chromiumSandbox:true,locale:'ru-RU',viewport:{width:1180,height:820},
         args:['--start-minimized','--no-first-run','--no-default-browser-check','--disable-backgrounding-occluded-windows']});
     page=context.pages()[0]||await context.newPage();
     page.setDefaultTimeout(10000);
@@ -34,8 +43,8 @@ async function status(){
     const origin=new URL(page.url()).origin;
     if(test?!loop(page.url()):origin!=='https://giga.chat')return {state:'unexpected_domain'};
     if(await login().count())return {state:'login',label:await login().first().innerText()};
-    if(await editor().count()===1&&(test||page.url()===home||await role('link','Новый чат').count()>=1))
-        return {state:'ready',empty:await editor().evaluate(e=>!(e.value??e.innerText).trim()),url:page.url()};
+    if(await editor().count()===1&&(test||currentUrl()===home||validThread(currentUrl())))
+        return {state:'ready',empty:await editor().evaluate(e=>!(e.value??e.innerText).trim()),url:currentUrl()};
     const body=await page.locator('body').innerText();
     return {state:'unknown',editor:await editor().count(),profile:await page.getByRole('link',{name:/Профиль/i}).count(),
         challenge:/код из|подтвердите вход|капч|captcha/i.test(body),consent:/соглашен|согласен/i.test(body)}
@@ -49,7 +58,7 @@ async function open(dest){
 }
 const {dexRun,dexChat,dexAnswer}=require(path.join(work,'edge_dex_browser.js'));
 let frame,seq=0,restores=0,clicks=0,deadline=0;
-const tab={url:()=>page.url(),title:()=>page.title(),playwright:{
+const tab={url:currentUrl,title:()=>page.title(),playwright:{
     getByRole:(...args)=>page.getByRole(...args),getByText:(...args)=>page.getByText(...args),
     domSnapshot:()=>page.locator('body').ariaSnapshot()
 },capabilities:{get:()=>({
@@ -99,6 +108,26 @@ async function handle(q){
     deadline=q.deadline||0;
     if(q.op==='stats')return {clicks,restores};
     if(q.op==='history')return history(q.texts);
+    if(q.op==='identity'){
+        if(test||page.url()!==home||await login().count()||!q.profile)return {verified:false};
+        const profile=role('link',q.profile);
+        const menu=button('Меню');
+        const toggle=async id=>dexRun(tab,relayFor(q.relay),q.relay,{expected:home,click:'Меню',
+            actions:[{id,action:'pointer',label:'Меню'}]});
+        if(!await profile.count()&&await menu.count()===1&&await menu.getAttribute('aria-expanded')!=='true')
+            await toggle('identify');
+        await profile.waitFor({state:'visible',timeout:6000}).catch(()=>{});
+        const verified=await profile.count()===1&&!await login().count()&&page.url()===home;
+        if(verified&&await menu.count()===1&&await menu.getAttribute('aria-expanded')==='true'){
+            // Return to the empty composer before any input. The open drawer can
+            // cover its own toggle, so never guess where to click to dismiss it.
+            if(!(await status()).empty)throw Error('Existing draft');
+            await open(home);
+            if(await menu.count()&&await menu.getAttribute('aria-expanded')==='true')
+                throw Error('Menu still open');
+        }
+        return {verified}
+    }
     if(q.op==='links'){
         if(test||page.url()!==home||await login().count())throw Error('wrong_history_page');
         const history=role('region','История чатов');
@@ -121,12 +150,9 @@ async function handle(q){
         const before=clicks;
         try{
             const result=await dexChat(tab,relayFor(q.relay),q.relay,{...q,standalone:true,limit:2000});
-            if(clicks!==before&&q.expected===home){
-                for(let i=0;i<40&&page.url()===home;i++)await sleep(250);
-            }
-            return {...result,attempted:clicks!==before,session:validThread(page.url())?page.url():null}
+            return {...result,attempted:clicks!==before,session:validThread(currentUrl())?currentUrl():null}
         }finally{
-            if(clicks===before&&page.url()===q.expected&&await editor().count()===1&&
+            if(clicks===before&&currentUrl()===q.expected&&await editor().count()===1&&
                 await editor().evaluate((e,t)=>(e.value??e.innerText)===t,q.text))await editor().fill('');
         }
     }

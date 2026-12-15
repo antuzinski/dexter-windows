@@ -46,12 +46,31 @@ def checked(b,url,texts,wait=12):
         if exact(h,url,len(texts)):return h
         if time.monotonic()>=until:raise RuntimeError('History unconfirmed')
         time.sleep(.6)
+def current_chat(b,d,dayfile,home,texts,wait=12):
+    """Keep the live tab while a new conversation acquires its permanent address."""
+    until=time.monotonic()+wait
+    while True:
+        h=b.command('history',texts=texts)
+        url=h.get('url')
+        pinned=d.get('url')
+        if url:
+            if pinned and url!=pinned:raise RuntimeError('Session changed')
+            if url!=home and (home!=HOME or not re.fullmatch(r'https://giga\.chat/sessions/[\da-f-]+',url,re.I)):
+                raise RuntimeError('Unexpected destination')
+            if exact(h,url,len(texts)):
+                if not pinned and (url!=HOME and texts):
+                    d['url']=url
+                    save(dayfile,d)
+                return h
+        if time.monotonic()>=until:raise RuntimeError('History unconfirmed')
+        time.sleep(.5)
+
 def proof(b,r,deadline):
-    old=read(PROOF)
-    state=b.command('open',url=old['url'])
+    state=b.command('open',url=HOME)
     if state['state']!='ready':raise RuntimeError('Sign-in needs attention')
-    if state['url']!=old['url']:b.command('open',url=old['url'])
-    checked(b,old['url'],[m['text'] for m in old['messages']])
+    if state['url']!=HOME:b.command('open',url=HOME)
+    if not b.command('identity',relay=r.url,deadline=deadline,profile=read(PROOF,{}).get('profile'))['verified']:
+        raise RuntimeError('Sign-in needs attention')
     b.check()
 def recover(b,d,dayfile,home,relay=None,deadline=0):
     texts=[x['text'] for x in d['messages']]
@@ -69,7 +88,7 @@ def recover(b,d,dayfile,home,relay=None,deadline=0):
         url=d['url']=found[0]
         save(dayfile,d)
     target=url or home
-    b.command('open',url=target)
+    if target!=HOME or not relay:b.command('open',url=target)
     h=checked(b,target,texts)
     if texts:
         for msg in d['messages']:msg['status']='answered'
@@ -104,13 +123,14 @@ def execute(home,first,deadline,dayfile,sidefile,metrics,probe=False):
         stack.callback(r.finish)
         rehearsal=test and metrics.get('mode')=='rehearsal'
         b=stack.enter_context(Browser('rehearsal' if rehearsal else test))
-        mark('edge_minimized')
+        metrics['browser']=os.environ.get('DEXTER_CHAT_BROWSER','edge')
+        mark('browser_minimized')
         try:
             if not test or rehearsal:
                 proof(b,r,deadline)
                 mark('account_verified')
             if rehearsal:
-                s=b.command('open',url=HOME)
+                s=b.command('status')
                 if s.get('url')!=HOME or not s.get('empty'):raise RuntimeError('No fresh chat')
                 metrics['login_clicks']=b.command('stats')['clicks']
                 b.command('switch_fixture',url=home)
@@ -145,7 +165,7 @@ def execute(home,first,deadline,dayfile,sidefile,metrics,probe=False):
                     metrics['tokens']=app.usage.get(meta['thread'])
                     mark('question_'+str(n))
                 b.check()
-                checked(b,h['url'],texts)
+                h=current_chat(b,d,dayfile,home,texts)
                 item=dict(text=q,status='intent')
                 d['messages'].append(item)
                 save(dayfile,d)
@@ -160,23 +180,21 @@ def execute(home,first,deadline,dayfile,sidefile,metrics,probe=False):
                     d['messages'].pop()
                     save(dayfile,d)
                     raise RuntimeError('model_unavailable' if result.get('modelUnavailable') else 'No click dispatched')
-                state=b.command('status')
-                url=state.get('url','')
-                if (url!=home if test else not re.fullmatch(r'https://giga\.chat/sessions/[\da-f-]+',url,re.I)) or (d.get('url') and url!=d['url']):
-                    raise RuntimeError('Session changed')
-                d['url']=url
-                save(dayfile,d)
-                h=checked(b,url,texts+[q])
+                h=current_chat(b,d,dayfile,home,texts+[q],wait=85)
                 item['status']='answered'
                 save(dayfile,d)
                 mark('answer_'+str(n))
                 b.check()
             texts=[x['text'] for x in d['messages']]
-            b.command('open',url=d['url'])
-            h=checked(b,d['url'],texts)
+            if d.get('url'):
+                b.command('open',url=d['url'])
+                h=checked(b,d['url'],texts)
+                mark('history_reloaded')
+            else:
+                h=current_chat(b,d,dayfile,home,texts)
+                mark('history_in_tab')
             metrics.update(counts=h['counts'],answers=h['answers'])
             b.check()
-            mark('history_reloaded')
             d['status']='complete'
             save(dayfile,d)
             if meta.get('thread'):
@@ -258,6 +276,8 @@ def run(mode):
             return 1
         finally:
             metrics['seconds']=elapsed()
+            if mode=='scheduled':
+                save(STATE/'attempts'/(key+'-'+str(time.time_ns())+'.json'),metrics)
             save(report,metrics)
             if mode!='scheduled' and sys.stdout:print(json.dumps(metrics,ensure_ascii=False),flush=True)
 

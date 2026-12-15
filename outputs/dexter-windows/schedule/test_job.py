@@ -5,6 +5,38 @@ import job
 from job import MSK, datetime, timedelta, due, exact, read, save, PLAN, HOME
 
 class Checks(unittest.TestCase):
+    def test_in_tab_before_permalink(self):
+        b=Mock()
+        day={}
+        final=HOME+'sessions/00000000-0000-4000-8000-000000000001'
+        def snapshot(url,n):
+            return dict(url=url,counts=[1]*n,empty=True,busy=False,answers=n)
+        b.command.side_effect=[snapshot(HOME,1),snapshot(final,2),snapshot(final,3)]
+        with patch.object(job,'save') as write:
+            job.current_chat(b,day,None,HOME,['first'])
+            write.assert_not_called()
+            job.current_chat(b,day,None,HOME,['first','second'])
+            self.assertEqual(day['url'],final)
+            job.current_chat(b,day,None,HOME,['first','second','third'])
+            write.assert_called_once()
+        self.assertEqual([x.args[0] for x in b.command.call_args_list],['history']*3)
+
+    def test_chat_switch_refused(self):
+        b=Mock()
+        b.command.return_value=dict(url=HOME+'sessions/abc',empty=True,counts=[1],answers=1)
+        with self.assertRaisesRegex(RuntimeError,'Session changed'):
+            job.current_chat(b,{'url':HOME+'sessions/def'},None,HOME,['first'])
+        b.command.return_value['url']='https://example.com/'
+        with self.assertRaisesRegex(RuntimeError,'Unexpected destination'):
+            job.current_chat(b,{},None,HOME,['first'])
+
+    def test_duplicate_on_home_refused(self):
+        b=Mock()
+        b.command.return_value=dict(url=HOME,empty=True,counts=[2],answers=1)
+        with self.assertRaisesRegex(RuntimeError,'unconfirmed'):
+            job.current_chat(b,{},None,HOME,['first'],wait=0)
+        b.command.assert_called_once_with('history',texts=['first'])
+
     def test_calendar(self):
         plan={f"2030-01-{i:02}":dict(at="12:00",text="demo") for i in range(1,9)}
         self.assertEqual(len(plan),8)
