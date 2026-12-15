@@ -9,7 +9,7 @@ class Step(BaseModel):
     id: str = Field(pattern=r"^[a-zA-Z0-9._-]{1,64}$")
     action: Literal["type", "key", "locate", "pointer", "wait"]
     text: str = Field(default="", max_length=8192)
-    label: Literal["Отправить", "Войти", "Войти и попробовать", "Продолжить"] | None = None
+    label: Literal["Отправить", "Войти", "Войти и попробовать", "Продолжить", "Меню"] | None = None
     key: Literal["Home", "End", "ArrowLeft", "ArrowRight"] | None = None
     timeout_ms: int = Field(default=10000, ge=100, le=60000)
 

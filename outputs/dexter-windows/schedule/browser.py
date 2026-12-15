@@ -72,7 +72,7 @@ class Browser:
         handles=self.windows()
         if len(handles)!=1 or not win32gui.IsIconic(handles[0]) or win32gui.GetForegroundWindow() in map(int,handles):
             raise RuntimeError('Private Edge window is not minimized: '+str([win32gui.IsIconic(h) for h in handles]))
-    def command(self,op,timeout=185,**data):
+    def command(self,op,timeout=450,**data):
         self.proc.stdin.write(json.dumps(dict(op=op,**data),ensure_ascii=False)+'\n')
         self.proc.stdin.flush()
         try:r=self.lines.get(timeout=timeout)

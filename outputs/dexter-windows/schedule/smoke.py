@@ -6,10 +6,12 @@ from browser import Browser
 from fixture import local_site
 from job import checked
 from edge_harness import Relay
+from fast import FastPointer
 
 def main():
     with local_site() as (home, stats), Browser(True) as b:
-        relay = Relay(standalone=True)
+        metrics = {}
+        relay = Relay(standalone=True, pointer=FastPointer(lambda: 0, metrics))
         relay.thread.start()
         try:
             b.command('open', url=home)
@@ -23,7 +25,7 @@ def main():
                     or b.foreground or b.command('stats')['clicks'] != 1):
                 raise RuntimeError('Unexpected delivery or window state')
             print('One verified local message, foreground samples:', b.foreground,
-                  'restores:', b.command('stats')['restores'])
+                  'restores:', b.command('stats')['restores'], metrics['inference'])
         finally:
             relay.finish()
 

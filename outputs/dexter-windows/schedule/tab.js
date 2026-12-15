@@ -83,7 +83,7 @@ const relayFor=endpoint=>({async localRequest(dest,data){
     }
     if(data.op==='finish_capture'){await minimize();return {minimized:true}}
     const r=await fetch(dest,{method:'POST',redirect:'error',headers:{Origin:new URL(dest).origin,
-        'Content-Type':'application/json'},body:JSON.stringify(data),signal:AbortSignal.timeout(85000)});
+        'Content-Type':'application/json'},body:JSON.stringify(data),signal:AbortSignal.timeout(330000)});
     const result=await r.json();
     if(result.error&&result.error!=='miss')throw Error(result.error);
     return result
@@ -99,14 +99,32 @@ async function handle(q){
     deadline=q.deadline||0;
     if(q.op==='stats')return {clicks,restores};
     if(q.op==='history')return history(q.texts);
-    if(q.op==='links')return {links:[...new Set((await page.getByRole('link').evaluateAll(els=>els.map(e=>e.href))).filter(validThread))].slice(0,12)};
+    if(q.op==='links'){
+        if(test||page.url()!==home||await login().count())throw Error('wrong_history_page');
+        const history=role('region','История чатов');
+        const links=async()=>[...new Set((await page.getByRole('link').evaluateAll(els=>els.map(e=>e.href))).filter(validThread))];
+        if(!await history.count()&&!(await links()).length){
+            const menu=button('Меню');
+            await menu.waitFor({state:'visible',timeout:5000});
+            if(await menu.getAttribute('aria-expanded')!=='true'){
+                await dexRun(tab,relayFor(q.relay),q.relay,{expected:home,click:'Меню',
+                    actions:[{id:'open-history',action:'pointer',label:'Меню'}]});
+            }
+        }
+        for(let i=0;i<30&&!(await links()).length;i++)await sleep(300);
+        await sleep(500);
+        return {links:(await links()).slice(0,12)}
+    }
     if(q.op==='chat'){
         const s=await status();
         if(s.state!=='ready'||!s.empty||s.url!==q.expected)throw Error('unsafe_composer');
         const before=clicks;
         try{
             const result=await dexChat(tab,relayFor(q.relay),q.relay,{...q,standalone:true,limit:2000});
-            return {...result,attempted:clicks!==before}
+            if(clicks!==before&&q.expected===home){
+                for(let i=0;i<40&&page.url()===home;i++)await sleep(250);
+            }
+            return {...result,attempted:clicks!==before,session:validThread(page.url())?page.url():null}
         }finally{
             if(clicks===before&&page.url()===q.expected&&await editor().count()===1&&
                 await editor().evaluate((e,t)=>(e.value??e.innerText)===t,q.text))await editor().fill('');

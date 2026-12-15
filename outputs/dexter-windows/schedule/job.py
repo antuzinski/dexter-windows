@@ -53,14 +53,14 @@ def proof(b,r,deadline):
     if state['url']!=old['url']:b.command('open',url=old['url'])
     checked(b,old['url'],[m['text'] for m in old['messages']])
     b.check()
-def recover(b,d,dayfile,home):
+def recover(b,d,dayfile,home,relay=None,deadline=0):
     texts=[x['text'] for x in d['messages']]
     url=d.get('url')
     if not url and texts:
         # A first click may have reached the server before the session URL was saved.
         b.command('open',url=home)
         found=[]
-        for link in b.command('links')['links']:
+        for link in b.command('links',relay=relay,deadline=deadline)['links']:
             b.command('open',url=link)
             try:checked(b,link,texts,wait=2)
             except RuntimeError:continue
@@ -92,11 +92,14 @@ def execute(home,first,deadline,dayfile,sidefile,metrics,probe=False):
         return 'already_complete'
     if d['messages'] and d['messages'][0]['text']!=first:raise RuntimeError('Plan changed')
     if len(d['messages'])>3:raise RuntimeError('Unexpected history')
-    pid=0 if test else ensure_model(meta.get('stalled',0))
-    if meta.pop('stalled',None):save(sidefile,meta)
-    mark('model_ready')
+    from fast import FastPointer
+    def fallback():
+        pid=0 if test else ensure_model(meta.get('stalled',0))
+        if meta.pop('stalled',None):save(sidefile,meta)
+        return pid
     with contextlib.ExitStack() as stack:
-        r=Relay(standalone=True)
+        r=Relay(standalone=True,pointer=FastPointer(fallback,metrics))
+        mark('pointer_ready')
         r.thread.start()
         stack.callback(r.finish)
         rehearsal=test and metrics.get('mode')=='rehearsal'
@@ -111,7 +114,7 @@ def execute(home,first,deadline,dayfile,sidefile,metrics,probe=False):
                 if s.get('url')!=HOME or not s.get('empty'):raise RuntimeError('No fresh chat')
                 metrics['login_clicks']=b.command('stats')['clicks']
                 b.command('switch_fixture',url=home)
-            h=recover(b,d,dayfile,home)
+            h=recover(b,d,dayfile,home,r.url,deadline)
             mark('history_ready')
             if probe:
                 result=b.command('chat',id='probe',relay=r.url,expected=home,locateOnly=True,text='тест кнопки')
@@ -147,6 +150,9 @@ def execute(home,first,deadline,dayfile,sidefile,metrics,probe=False):
                 d['messages'].append(item)
                 save(dayfile,d)
                 result=b.command('chat',relay=r.url,id='q'+str(n),text=q,expected=h['url'],deadline=deadline)
+                if n==1 and result.get('session') and result.get('attempted'):
+                    d['url']=result['session']
+                    save(dayfile,d)
                 # Only a positive pre-dispatch observation permits another send.
                 # An exception, lost reply or ambiguous click leaves intent on disk.
                 if result.get('attempted') is False and result.get('reason')!='duplicate':
@@ -181,8 +187,8 @@ def execute(home,first,deadline,dayfile,sidefile,metrics,probe=False):
             mark('archived')
             return 'complete'
         except Exception as exc:
-            if 'model_unavailable' in str(exc):
-                meta['stalled']=pid
+            if 'model_unavailable' in str(exc) and metrics.get('backup_pid'):
+                meta['stalled']=metrics['backup_pid']
                 save(sidefile,meta)
             raise
         finally:

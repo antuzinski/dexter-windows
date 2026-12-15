@@ -2,6 +2,8 @@
 
 **Let Dexter click in a minimized Microsoft Edge window while you keep using your mouse and keyboard.** This unofficial Windows fork adds a local MCP server for Codex, an Edge driver and a Windows Task Scheduler example to [Steelman Labs’ Dexter-1](https://github.com/Steelman-Labs/dexter).
 
+**New in the scheduled runner** · [Dexterity Fast on WebGPU](outputs/dexter-windows/README.md#optional-webgpu-prediction) can predict clicks from button crops in a separate Chrome for Testing profile. Edge keeps the signed-in tab. The local Dexter server is a fallback before the click. If a conversation link is missing, the runner opens the history menu and checks for a unique match.
+
 [Windows setup and tests](outputs/dexter-windows/README.md) · [По-русски](README.ru.md) · [Original Dexter documentation](#dexter-1)
 
 ### What happens when you ask it to click Send?

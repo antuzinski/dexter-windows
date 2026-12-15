@@ -28,6 +28,25 @@ $server = (Resolve-Path work/dexter-env/Scripts/python.exe).Path
 
 Leave this terminal open. The CPU path can be slow enough to exceed the pointer timeout. The measurements below used Intel XPU. The optional start-dexter.ps1 launcher expects an XPU-enabled PyTorch runtime in work/dexter-xpu and a compatible Intel driver. For a manually started CPU server use the command above. Model weights are [distributed separately](https://huggingface.co/SteelmanLabs/Dexter-1-0.8B).
 
+## Optional WebGPU prediction
+
+The scheduled runner and smoke test prefer [Dexterity 0.2.1](https://github.com/iamwavecut/Dexterity/releases/tag/v0.2.1) when installed. The standalone MCP tools still use the Dexter server. No third-party extension is installed into your personal browser. Chrome for Testing runs on a private Windows desktop with a separate profile. The WebGPU session receives a JPEG crop on a blank canvas. Its predicted pointer events stay inside the adapter. The Edge driver checks the point against the live button and owns the only real click.
+
+Run once from the repository root after client installation. Skip the downloads if the verified files already exist. The model comes from [WaveCut/Dexterity](https://huggingface.co/WaveCut/Dexterity).
+
+```powershell
+& $client -m playwright install chromium
+Invoke-WebRequest https://github.com/iamwavecut/Dexterity/releases/download/v0.2.1/dexterity-0.2.1.zip -OutFile work/dexterity-0.2.1.zip
+if ((Get-FileHash work/dexterity-0.2.1.zip).Hash -ne '2ff4d711396d59a34a06796f713de2372e07400e42e895abd84f193eff50972e') { throw 'Unexpected extension' }
+Expand-Archive work/dexterity-0.2.1.zip work/dexterity021
+Invoke-WebRequest https://huggingface.co/WaveCut/Dexterity/resolve/main/dexter-tcq3.bin -OutFile work/dexter-tcq3.bin
+if ((Get-FileHash work/dexter-tcq3.bin).Hash -ne '39ee61a9cead3a400c0363b0b78c82ca2f88069c205cd132c3a553798f0ef13d') { throw 'Unexpected model' }
+```
+
+By default the adapter looks under the Playwright Windows browser cache for Chrome for Testing. Set DEXTERITY_CHROME to its full executable path if needed. The first run imports the weights into the isolated profile and verifies the digest again. Keep the profile closed during automated runs. If startup fails, the model misses the target or inference times out, the adapter can use the original server before input. Keep that server available for local tests. Scheduled live runs can start the configured server on demand. A lost acknowledgement after a click never triggers a second click through the backup.
+
+Recovery checks the saved conversation URL first. If the first send has no saved URL, it opens the Russian history menu when collapsed, checks up to 12 recent links and resumes only on a unique match. Leave the local state in place after an interruption.
+
 ## Try one local click
 
 In a second terminal at the repository root run
@@ -91,6 +110,7 @@ The cold run spent 45.31 seconds starting the model. Both new runs had three ver
 ```powershell
 node work/test_edge_driver.js
 & $client outputs/dexter-windows/schedule/test_job.py
+& $client outputs/dexter-windows/schedule/test_fast.py
 & $client work/test_edge_harness.py
 & $client work/verify_player_report.py
 ```

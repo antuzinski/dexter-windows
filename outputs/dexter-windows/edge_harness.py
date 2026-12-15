@@ -54,7 +54,7 @@ def rectangle(value):
 
 def predict(request, pointer):
     label = request.get("label")
-    if label not in ("Отправить", "Войти", "Войти и попробовать", "Продолжить"):
+    if label not in ("Отправить", "Войти", "Войти и попробовать", "Продолжить", "Меню"):
         raise ValueError("Unsupported button")
     data = request["data"]
     if not isinstance(data, str) or not data.startswith("/9j/"):
@@ -155,7 +155,7 @@ class Handler(BaseHTTPRequestHandler):
 
 
 class Relay(ThreadingHTTPServer):
-    def __init__(self, standalone=False):
+    def __init__(self, standalone=False, pointer=None):
         super().__init__(("127.0.0.1", 0), Handler)
         self.route = "/" + secrets.token_urlsafe(24)
         self.host = "127.0.0.1:" + str(self.server_port)
@@ -165,7 +165,7 @@ class Relay(ThreadingHTTPServer):
         self.stopped = Event()
         self.timeout = 0.5
         self.last_use = time.monotonic()
-        self.pointer = EdgePointer()
+        self.pointer = pointer if pointer is not None else EdgePointer()
         self.pointer.connect()
         self.queue = EdgePlayer(self.pointer, predict)
         self.window = CaptureWindow()

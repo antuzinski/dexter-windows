@@ -186,7 +186,7 @@ class EdgePlayer(Player):
             future = Future()
             self.frame_job = data, future
             self.cond.notify_all()
-        result = future.result(timeout=78)
+        result = future.result(timeout=320 if hasattr(self.pointer,'ensure_server') else 78)
         with self.cond:
             if self.lease != lease or self.quit:
                 raise ValueError("Cancelled capture")
