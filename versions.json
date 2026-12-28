@@ -1,9 +1,9 @@
 {
   "release": "v1.0.0",
   "dexter": {
-    "tag": "v0.1.6",
-    "commit": "96221ab87b2410efac894c7eec5277a27601d86a",
-    "sha256": "13db55577fe22ec06ee6ed66c08823a17fbdcb3cb3530fbf3541d91829ac03c8"
+    "tag": "v0.1.7",
+    "commit": "c0dfb4e00eff18bc474cc74f89c8f793b792fae9",
+    "sha256": "5cd2d2c72ff0c195a75b76af6df885f63b0778ac8ec154c949620523c6dacb24"
   },
   "dexterity": {
     "tag": "v0.3.2",
