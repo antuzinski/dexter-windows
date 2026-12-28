@@ -1,0 +1,12 @@
+{
+  "release": "v1.0.0",
+  "dexter": {
+    "tag": "v0.1.6",
+    "commit": "96221ab87b2410efac894c7eec5277a27601d86a",
+    "sha256": "13db55577fe22ec06ee6ed66c08823a17fbdcb3cb3530fbf3541d91829ac03c8"
+  },
+  "dexterity": {
+    "tag": "v0.3.2",
+    "sha256": "f5174ea4298a2cdc8260b5a3ab3412432d866b78bddb2e7afc56831f2b59876b"
+  }
+}

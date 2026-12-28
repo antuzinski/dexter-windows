@@ -19,7 +19,12 @@ jobs:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
       - run: uv sync
-      - run: uv run ruff check
+      - name: Lint upstream packages and check the Windows integrations
+        run: |
+          uv run ruff check --force-exclude client_mac interfaces mcp server tests
+          uv run ruff check --isolated --select E9,F windows scripts
+          uv run ruff format --isolated --line-length 110 --check windows scripts
+          python3 scripts/test_updates.py
       - run: uv run lint-imports
 
   test:

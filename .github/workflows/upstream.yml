@@ -1,0 +1,47 @@
+name: Check Dexter and Dexterity
+on:
+  schedule:
+    - cron: '17 6 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['versions.json', 'scripts/**', 'windows/**', '.github/workflows/upstream.yml']
+permissions:
+  contents: read
+concurrency:
+  group: windows-upstream
+  cancel-in-progress: false
+jobs:
+  check:
+    if: github.repository == 'antuzinski/dexter-windows' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - run: |
+          python3 scripts/test_updates.py
+          python3 -m compileall -q windows scripts
+          node --input-type=module --check < windows/mcp/bridge/local.js
+          node --input-type=module --check < windows/mcp/bridge/worker.js
+      - name: Compare both stable releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python3 scripts/updates.py --candidate
+          if git diff --quiet -- versions.json; then
+            echo 'Both upstream releases match the reviewed pins.' >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          branch="updates/upstream-$(sha256sum versions.json | cut -c1-16)"
+          if ! git ls-remote --exit-code origin "refs/heads/$branch" > /dev/null; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add versions.json
+            git commit -m "Stage new upstream pins for Windows compatibility testing"
+            git push origin "HEAD:refs/heads/$branch"
+          fi
+          echo "[Review candidate](https://github.com/$GITHUB_REPOSITORY/compare/main...$branch?expand=1)" >> "$GITHUB_STEP_SUMMARY"
+          echo "Run the private desktop tests before merging and publishing a new release." >> "$GITHUB_STEP_SUMMARY"
