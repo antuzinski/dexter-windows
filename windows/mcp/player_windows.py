@@ -107,8 +107,8 @@ class CheckedFrames(WinFrameSource):
 
 class WindowsPlayer(Player):
     def run_action(self, action):
-        self.session.desktop.cancel = self.stopped
-        self.session.desktop.check_input()
+        self.mouse.cancel = self.stopped
+        self.mouse.check_input()
         if isinstance(action, Pointer):
             result = action.play(self.session, self.stopped)
             if result.how not in (PointerHow.RELEASED, PointerHow.COMPLETE):
